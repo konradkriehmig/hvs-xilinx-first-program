@@ -1,0 +1,44 @@
+# Builds jtag69/jtag69.bit with the open-source openXC7 toolchain.
+# The first run builds the toolchain and the XC7K70T chip database (can take
+# 1-2 hours); later runs reuse the cache and take a few minutes.
+# The finished .bit is under Actions -> the run -> Artifacts.
+
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  # Same toolchain revision as openXC7/demo-projects' own CI.
+  TOOLCHAIN_NIX: github:openXC7/toolchain-nix/22327ebfb31d5fc93fd3b366c05657cb4d0d024d
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: DeterminateSystems/nix-installer-action@v14
+      - uses: DeterminateSystems/magic-nix-cache-action@v6
+        with:
+          use-flakehub: false
+
+      - name: Cache chip database
+        uses: actions/cache@v4
+        with:
+          path: chipdb
+          key: chipdb-xc7k70t-22327ebf
+
+      - name: Build bitstream
+        run: |
+          nix develop "$TOOLCHAIN_NIX" --command \
+            make CHIPDB="$GITHUB_WORKSPACE/chipdb"
+          ls -la *.bit
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: circuit-bitstream
+          path: circuit.bit
